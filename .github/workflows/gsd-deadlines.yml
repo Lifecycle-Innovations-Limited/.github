@@ -1,0 +1,59 @@
+name: GSD Deadlines
+
+# Hard deadline gate for GSD-tracked repositories: every project, milestone and
+# phase in .planning/ carries a due date in .planning/DEADLINES.json, and no open
+# item is past it. Spec: docs/gsd-deadlines.md. Callers copy
+# workflow-templates/gsd-deadlines.yml; the schedule in that template makes an
+# overdue item fail daily even when nobody opens a pull request.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/gsd-deadlines*.mjs"
+      - ".github/tests/gsd-deadlines.test.mjs"
+      - ".github/workflows/gsd-deadlines.yml"
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  self-test:
+    if: github.event_name == 'pull_request' && github.repository == 'Lifecycle-Innovations-Limited/.github'
+    name: GSD deadline validator tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: node --test .github/tests/gsd-deadlines.test.mjs
+
+  deadlines:
+    if: github.event_name != 'pull_request' || github.repository != 'Lifecycle-Innovations-Limited/.github'
+    name: GSD deadlines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository under test
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: repo
+          persist-credentials: false
+          sparse-checkout: .planning
+      - name: Check out the validator (main, matching the callers' @main)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Lifecycle-Innovations-Limited/.github
+          ref: main
+          path: gsd-tool
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Validate .planning/DEADLINES.json
+        run: node gsd-tool/scripts/gsd-deadlines.mjs repo
