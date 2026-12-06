@@ -1,0 +1,15 @@
+# Drop into a GSD-tracked repo as .github/workflows/gsd-deadlines.yml, after
+# adding .planning/DEADLINES.json (see docs/gsd-deadlines.md in the org .github repo).
+name: GSD Deadlines
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+  schedule:
+    - cron: "15 5 * * *" # daily, so an overdue item turns red without a pull request
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deadlines:
+    uses: Lifecycle-Innovations-Limited/.github/.github/workflows/gsd-deadlines.yml@main
